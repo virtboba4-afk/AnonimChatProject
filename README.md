@@ -48,7 +48,7 @@ flowchart LR
 - Структурированные JSON-логи, доставка в Loki через Alloy.
 - Дашборд Golden Signals в Grafana, алерты и runbook.
 
-Подробнее: [трассировка](docs/lab-06-tracing.md), [наблюдаемость](docs/lab-07-observability.md).
+Подробнее: [трассировка](docs/lab-06-tracing.md), [наблюдаемость](docs/lab-07-observability.md), [тайм-ауты и идемпотентность](docs/lab-08-timeouts-idempotency.md), [защита от отказов](docs/lab-09-resilience.md).
 
 ## Запуск
 

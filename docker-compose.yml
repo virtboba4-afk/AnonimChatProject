@@ -37,6 +37,18 @@ services:
     volumes:
       - ./keycloak/course-realm.json:/opt/keycloak/data/import/course-realm.json:ro
 
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    container_name: chat-toxiproxy
+    command: ["-host=0.0.0.0", "-config=/config/proxies.json"]
+    volumes:
+      - ./infra/toxiproxy/proxies.json:/config/proxies.json:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8474:8474"
+      - "127.0.0.1:8666:8666"
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.116.1
     container_name: chat-otel-collector

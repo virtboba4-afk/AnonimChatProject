@@ -54,13 +54,27 @@ tests:
               severity: warning
               team: course
             exp_annotations:
-              summary: "Доля 5xx активности профиля выше 20 процентов"
+              summary: "Доля 5xx и частичных ответов активности профиля выше 20 процентов"
               description: "Окно 1 минута, не менее 10 запросов, выдержка 20 секунд."
               dashboard_url: "http://localhost:3000/d/chat-golden-signals"
               runbook_url: "http://localhost:3000/d/chat-golden-signals?viewPanel=9"
       - eval_time: 370s
         alertname: ChatActivityHighErrorRatio
         exp_alerts: []
+
+  - name: degraded 200 responses count as failures
+    interval: 5s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="chat-rest",method="GET",uri="/api/profiles/{id}/activity",status="200"}'
+        values: '0+10x36'
+      - series: 'chat_activity_results_total{job="chat-rest",outcome="CIRCUIT_OPEN"}'
+        values: '0+10x36'
+    promql_expr_test:
+      - expr: chat:activity_error_ratio:rate1m
+        eval_time: 150s
+        exp_samples:
+          - labels: 'chat:activity_error_ratio:rate1m'
+            value: 1
 
   - name: good ratio counts slow success and failures as bad
     interval: 5s

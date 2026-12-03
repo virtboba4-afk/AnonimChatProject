@@ -2,7 +2,7 @@ package org.example.rest.controllers;
 
 import org.example.contract.endpoints.ProfileApi;
 import org.example.rest.assemblers.ProfileModelAssembler;
-import org.example.rest.client.ActivityEntry;
+import org.example.rest.client.ActivityResult;
 import org.example.rest.service.ProfileActivityService;
 import org.example.contract.dto.*;
 import org.example.rest.service.ProfileService;
@@ -77,7 +77,7 @@ public class ProfileController implements ProfileApi {
     }
     @GetMapping("/{id}/activity")
     @PreAuthorize("hasAnyRole('SERVICE', 'USER', 'ADMIN')")
-    public List<ActivityEntry> getActivity(@PathVariable UUID id) {
+    public ActivityResult getActivity(@PathVariable UUID id) {
         return activityService.activityOf(id);
     }
 

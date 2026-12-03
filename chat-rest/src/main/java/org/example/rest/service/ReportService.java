@@ -42,6 +42,12 @@ public class ReportService {
         return toDto(saved);
     }
 
+    /** Нужен IdempotentReportService: вставить жалобу до записи, которая на неё ссылается. */
+    @Transactional
+    public void flush() {
+        reportRepository.flush();
+    }
+
     @Transactional(readOnly = true)
     public List<ReportResponse> getAllReports() {
         return reportRepository.findAll().stream()

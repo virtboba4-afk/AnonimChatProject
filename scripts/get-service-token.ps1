@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('service', 'ops')]
     [string]$Client = 'service',
-    [string]$KeycloakUrl = 'http://localhost:8085'
+    [string]$KeycloakUrl = $(if ($env:KEYCLOAK_URL) { $env:KEYCLOAK_URL } else { 'http://localhost:8085' })
 )
 
 $secret = "course-$Client-secret"

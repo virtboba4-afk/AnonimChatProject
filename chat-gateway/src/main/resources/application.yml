@@ -44,7 +44,8 @@ spring:
     gateway:
       httpclient:
         connect-timeout: 500
-        response-timeout: 3s
+        # больше худшего случая chat-rest: токен 0,7 с + бюджет повторов 2,6 с
+        response-timeout: 4s
       routes:
         # Белый список: наружу публикуем только API профилей и жалоб из chat-rest
         - id: chat-rest
