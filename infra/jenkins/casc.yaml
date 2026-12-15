@@ -25,7 +25,7 @@ jobs:
           cpsScm {
             scm {
               git {
-                // ${...} подставляет JCasC из переменных окружения контейнера (задаются в docker-compose.yml)
+                // адрес и ветку JCasC подставляет из переменных окружения контейнера (задаются в docker-compose.yml)
                 remote { url('${GIT_REPO_URL:-file:///project}') }
                 branch('${GIT_BRANCH:-main}')
               }
