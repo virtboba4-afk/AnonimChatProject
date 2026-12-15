@@ -1,3 +1,27 @@
+# Имя проекта фиксируем: и `docker compose` с хоста, и Jenkins работают с одним и тем же стендом.
+name: anonimchat
+
+# Общие настройки Java-сервисов (YAML-якорь, подставляется в каждый сервис через <<: *java-app).
+x-java-app: &java-app
+  # Профиль app: `docker compose up -d` поднимает только инфраструктуру и Jenkins,
+  # а сервисы собирает и выкатывает пайплайн. Вручную: `docker compose --profile app up -d --build`.
+  profiles: ["app"]
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - app-logs:/logs
+
+# Адреса, которые в application.properties указывают на localhost, внутри контейнера
+# переопределяем переменными окружения (Spring сам сопоставляет SPRING_DATASOURCE_URL ↔ spring.datasource.url).
+# Keycloak зовём через host.docker.internal: этот адрес одинаково открывается и из браузера,
+# и из контейнеров, поэтому издатель (iss) в токенах везде совпадает.
+x-java-env: &java-env
+  SPRING_RABBITMQ_HOST: rabbitmq
+  MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+  MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
+  MANAGEMENT_OPENTELEMETRY_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME: docker
+
 services:
   rabbitmq:
     image: rabbitmq:3-management
@@ -8,6 +32,11 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: course_user
       RABBITMQ_DEFAULT_PASS: course_password
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
 
   postgres:
     image: postgres:15-alpine
@@ -18,6 +47,11 @@ services:
       POSTGRES_USER: chat_user
       POSTGRES_PASSWORD: qwerty
       POSTGRES_DB: chat_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chat_user -d chat_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # работа 10: отдельная база сервиса аудита (каталог профилей в неё не ходит)
   audit-postgres:
@@ -29,6 +63,11 @@ services:
       POSTGRES_USER: audit
       POSTGRES_PASSWORD: audit-dev-only
       POSTGRES_DB: audit
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U audit -d audit"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -120,7 +159,10 @@ services:
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
     volumes:
       - ./infra/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - ./runtime-logs:/logs:ro
+      # логи сервисов, запущенных из IDE на хосте
+      - ./runtime-logs:/logs/host:ro
+      # логи сервисов, запущенных в контейнерах (общий том app-logs)
+      - app-logs:/logs/docker:ro
     depends_on:
       - loki
 
@@ -139,3 +181,96 @@ services:
       - prometheus
       - loki
       - tempo
+
+  # ---------- Сервисы приложения (профиль app, их выкатывает Jenkins) ----------
+
+  chat-audit:
+    <<: *java-app
+    build:
+      context: .
+      args:
+        MODULE: chat-audit
+    image: anonimchat/chat-audit:latest
+    container_name: chat-audit
+    environment:
+      <<: *java-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://audit-postgres:5432/audit
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://host.docker.internal:8085/realms/course
+    ports:
+      - "8081:8081"
+      - "9081:9081"   # actuator: health и метрики для Prometheus
+    depends_on:
+      audit-postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  chat-rest:
+    <<: *java-app
+    build:
+      context: .
+      args:
+        MODULE: chat-rest
+    image: anonimchat/chat-rest:latest
+    container_name: chat-rest
+    environment:
+      <<: *java-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chat_db
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://host.docker.internal:8085/realms/course
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://host.docker.internal:8085/realms/course/protocol/openid-connect/token
+      # в аудит ходим через Toxiproxy, как и при запуске из IDE (лабы 8–9)
+      AUDIT_URL: http://toxiproxy:8666
+    ports:
+      - "8089:8089"
+      - "9089:9089"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  chat-gateway:
+    <<: *java-app
+    build:
+      context: .
+      args:
+        MODULE: chat-gateway
+    image: anonimchat/chat-gateway:latest
+    container_name: chat-gateway
+    environment:
+      <<: *java-env
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI: http://host.docker.internal:8085/realms/course
+      SPRING_CLOUD_GATEWAY_ROUTES_0_URI: http://chat-rest:8089
+    ports:
+      - "8088:8088"
+      - "9088:9088"
+    depends_on:
+      - redis
+      - chat-rest
+
+  # ---------- CI/CD ----------
+
+  jenkins:
+    build: ./infra/jenkins
+    image: anonimchat/jenkins:latest
+    container_name: chat-jenkins
+    # root нужен, чтобы работать с docker.sock хоста. Для учебного стенда это нормально, в проде так не делают.
+    user: root
+    restart: unless-stopped
+    environment:
+      # откуда брать код: по умолчанию локальный репозиторий, смонтированный в /project
+      GIT_REPO_URL: ${GIT_REPO_URL:-file:///project}
+      GIT_BRANCH: ${GIT_BRANCH:-main}
+      # Testcontainers из Jenkins запускает контейнеры на демоне хоста; до их портов идём через хост
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home      # задачи, история сборок, плагины
+      - jenkins-m2:/root/.m2                # кэш Maven между сборками
+      - /var/run/docker.sock:/var/run/docker.sock  # управление Docker хоста
+      - .:/project:ro                       # git-репозиторий проекта (только чтение)
+
+volumes:
+  app-logs:
+  jenkins-home:
+  jenkins-m2:

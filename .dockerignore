@@ -1,0 +1,10 @@
+# Не отправляем в контекст сборки то, что не нужно для jar
+**/target
+.git
+.idea
+runtime-logs
+docs
+scripts
+infra
+keycloak
+*.md

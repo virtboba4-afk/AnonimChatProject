@@ -1,0 +1,39 @@
+# Jenkins Configuration as Code: Jenkins читает этот файл при каждом старте.
+jenkins:
+  systemMessage: "AnonimChat CI/CD. Пайплайн описан в Jenkinsfile в корне репозитория."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD:-admin-dev-only}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8080/
+
+jobs:
+  # Job DSL создаёт задачу-пайплайн. Сам пайплайн Jenkins берёт из Jenkinsfile в репозитории.
+  - script: |
+      pipelineJob('anonimchat') {
+        description('Сборка, тесты и выкатка AnonimChat. Запускается при старте Jenkins и при новом коммите (опрос git, без веб-хуков).')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                // ${...} подставляет JCasC из переменных окружения контейнера (задаются в docker-compose.yml)
+                remote { url('${GIT_REPO_URL:-file:///project}') }
+                branch('${GIT_BRANCH:-main}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+      // Ставим сборку в очередь при каждом старте Jenkins: перезапустили контейнеры, и проект пересобрался.
+      queue('anonimchat')
