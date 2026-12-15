@@ -26,6 +26,10 @@ RUN git config --system --add safe.directory '*'
 COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
 RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
+# Скрипт автозапуска сборки при старте Jenkins. Суффикс .override: файл обновляется
+# в jenkins_home при каждом старте, даже если том уже существует.
+COPY startup-build.groovy /usr/share/jenkins/ref/init.groovy.d/startup-build.groovy.override
+
 # Configuration as Code: пользователь, права и задача описаны в casc.yaml.
 COPY casc.yaml /var/jenkins_conf/casc.yaml
 ENV CASC_JENKINS_CONFIG=/var/jenkins_conf/casc.yaml \
