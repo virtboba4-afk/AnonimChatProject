@@ -7,15 +7,13 @@ x-java-app: &java-app
   # а сервисы собирает и выкатывает пайплайн. Вручную: `docker compose --profile app up -d --build`.
   profiles: ["app"]
   restart: unless-stopped
-  extra_hosts:
-    - "host.docker.internal:host-gateway"
   volumes:
     - app-logs:/logs
 
 # Адреса, которые в application.properties указывают на localhost, внутри контейнера
 # переопределяем переменными окружения (Spring сам сопоставляет SPRING_DATASOURCE_URL ↔ spring.datasource.url).
-# Keycloak зовём через host.docker.internal: этот адрес одинаково открывается и из браузера,
-# и из контейнеров, поэтому издатель (iss) в токенах везде совпадает.
+# Keycloak зовём по имени keycloak.localhost (см. сервис keycloak): этот адрес одинаково открывается
+# и из браузера, и из контейнеров, поэтому издатель (iss) в токенах везде совпадает.
 x-java-env: &java-env
   SPRING_RABBITMQ_HOST: rabbitmq
   MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
@@ -82,8 +80,17 @@ services:
     environment:
       - KC_BOOTSTRAP_ADMIN_USERNAME=admin
       - KC_BOOTSTRAP_ADMIN_PASSWORD=admin-dev-only
+      # Keycloak слушает 8085 и внутри контейнера, чтобы адрес совпадал снаружи и внутри
+      - KC_HTTP_PORT=8085
     ports:
-      - "8085:8080"
+      - "8085:8085"
+    networks:
+      default:
+        # keycloak.localhost: браузер сам открывает любое *.localhost как свой компьютер (порт 8085 проброшен),
+        # а контейнеры по этому же имени попадают прямо в Keycloak. Адрес везде один,
+        # поэтому издатель (iss) в токенах совпадает и для браузера, и для сервисов.
+        aliases:
+          - keycloak.localhost
     volumes:
       - ./keycloak/course-realm.json:/opt/keycloak/data/import/course-realm.json:ro
 
@@ -195,7 +202,7 @@ services:
     environment:
       <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://audit-postgres:5432/audit
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://host.docker.internal:8085/realms/course
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak.localhost:8085/realms/course
     ports:
       - "8081:8081"
       - "9081:9081"   # actuator: health и метрики для Prometheus
@@ -214,8 +221,8 @@ services:
     environment:
       <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chat_db
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://host.docker.internal:8085/realms/course
-      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://host.docker.internal:8085/realms/course/protocol/openid-connect/token
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak.localhost:8085/realms/course
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak.localhost:8085/realms/course/protocol/openid-connect/token
       # в аудит ходим через Toxiproxy, как и при запуске из IDE (лабы 8–9)
       AUDIT_URL: http://toxiproxy:8666
     ports:
@@ -236,7 +243,7 @@ services:
     environment:
       <<: *java-env
       SPRING_DATA_REDIS_HOST: redis
-      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI: http://host.docker.internal:8085/realms/course
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI: http://keycloak.localhost:8085/realms/course
       CHAT_REST_URL: http://chat-rest:8089
     ports:
       - "8088:8088"
