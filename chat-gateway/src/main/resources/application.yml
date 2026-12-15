@@ -49,7 +49,8 @@ spring:
       routes:
         # Белый список: наружу публикуем только API профилей и жалоб из chat-rest
         - id: chat-rest
-          uri: http://localhost:8089
+          # в контейнере CHAT_REST_URL=http://chat-rest:8089 (задаётся в docker-compose.yml)
+          uri: ${CHAT_REST_URL:http://localhost:8089}
           predicates:
             - Path=/api/profiles,/api/profiles/**,/api/reports,/api/reports/**
           filters:
