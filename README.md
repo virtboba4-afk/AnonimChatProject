@@ -9,7 +9,7 @@
 | Backend | Java 21, Spring Boot, Spring Cloud Gateway, Spring Data JPA, WebSocket |
 | Безопасность | Spring Security, Keycloak, OAuth 2.0, OIDC, JWT, BFF, Token Relay |
 | Интеграции | REST, gRPC, RabbitMQ |
-| Данные | PostgreSQL, Redis, Flyway |
+| Данные | PostgreSQL (chat-rest и отдельная база chat-audit), Redis, Flyway, Outbox/Inbox |
 | Наблюдаемость | OpenTelemetry, Micrometer, Tempo, Prometheus, Alertmanager, Loki, Alloy, Grafana |
 | Инфраструктура | Docker Compose, Maven |
 
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | `chat-gateway` | API Gateway и BFF, вход через Keycloak | 8088 |
 | `chat-rest` | Основной REST API | 8089 |
-| `chat-audit` | История событий и аудит | 8081 |
+| `chat-audit` | История событий и аудит (своя БД, Inbox) | 8081 |
 | `chat-matchmaker` | Подбор собеседников | 8082 |
 | `chat-notification-service` | Уведомления | 8084 |
 | `chat-grpc-analytics-server` | gRPC-сервер аналитики | |
@@ -48,7 +48,7 @@ flowchart LR
 - Структурированные JSON-логи, доставка в Loki через Alloy.
 - Дашборд Golden Signals в Grafana, алерты и runbook.
 
-Подробнее: [трассировка](docs/lab-06-tracing.md), [наблюдаемость](docs/lab-07-observability.md), [тайм-ауты и идемпотентность](docs/lab-08-timeouts-idempotency.md), [защита от отказов](docs/lab-09-resilience.md).
+Подробнее: [трассировка](docs/lab-06-tracing.md), [наблюдаемость](docs/lab-07-observability.md), [тайм-ауты и идемпотентность](docs/lab-08-timeouts-idempotency.md), [защита от отказов](docs/lab-09-resilience.md), [надёжная доставка событий (Outbox/Inbox)](docs/lab-10-outbox-inbox.md).
 
 ## Запуск
 

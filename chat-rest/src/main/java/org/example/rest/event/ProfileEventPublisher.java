@@ -24,27 +24,7 @@ public class ProfileEventPublisher {
         this.exchangeName = exchangeName;
     }
 
-    public void publishProfileCreated(ProfileResponse profile) {
-        EventMetadata metadata = new EventMetadata(
-                UUID.randomUUID().toString(),
-                Instant.now(),
-                "chat-rest",
-                "profile.created"
-        );
-
-
-
-        ProfilePayload payload = new ProfilePayload(
-                profile.getId(),
-                profile.getNickname(),
-                profile.getPreferredLanguage(),
-                profile.getAge()
-        );
-
-        EventEnvelope<ProfilePayload> envelope = new EventEnvelope<>(metadata, payload);
-
-        rabbitTemplate.convertAndSend(exchangeName, "chat.profile.created", envelope);
-    }
+    // profile.created больше не публикуется напрямую: см. outbox.ProfileCreatedEvents (работа 10)
 
     public void publishSearchStarted(ProfileResponse profile) {
         EventMetadata metadata = new EventMetadata(

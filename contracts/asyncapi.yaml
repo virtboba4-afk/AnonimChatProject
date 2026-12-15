@@ -1,0 +1,75 @@
+asyncapi: 3.0.0
+info:
+  title: chat-rest – события о профилях
+  version: 1.0.0
+  description: |
+    Издатель – chat-rest. Событие пишется в таблицу outbox_events в одной транзакции с профилем
+    и публикуется OutboxRelay (publisher confirm + mandatory). Доставка at-least-once:
+    потребитель обязан отсекать дубли по metadata.eventId.
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: учебный RabbitMQ без TLS, только локально
+channels:
+  profileCreated:
+    address: chat.profile.created
+    description: ключ маршрутизации в topic-обменнике chat.events.exchange
+    messages:
+      ProfileCreated:
+        $ref: '#/components/messages/ProfileCreated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: chat.events.exchange
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+operations:
+  publishProfileCreated:
+    action: send
+    channel:
+      $ref: '#/channels/profileCreated'
+    messages:
+      - $ref: '#/channels/profileCreated/messages/ProfileCreated'
+    bindings:
+      amqp:
+        deliveryMode: 2
+        mandatory: true
+        bindingVersion: 0.3.0
+components:
+  messages:
+    ProfileCreated:
+      name: profile.created
+      title: Профиль создан (версия 1)
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ProfileCreatedEnvelope'
+  schemas:
+    ProfileCreatedEnvelope:
+      type: object
+      required: [metadata, payload]
+      properties:
+        metadata:
+          type: object
+          required: [eventId, eventType, timestamp]
+          properties:
+            eventId: { type: string, format: uuid, description: 'стабилен при всех повторах публикации' }
+            eventType: { type: string, const: profile.created }
+            eventVersion: { type: integer, const: 1 }
+            timestamp: { type: string, format: date-time, description: 'момент факта в chat-rest (occurredAt)' }
+            source: { type: string, const: chat-rest }
+            subject: { type: string, format: uuid, description: 'id профиля' }
+            requestId: { type: [string, 'null'], description: 'X-Request-ID исходной команды' }
+            traceparent: { type: [string, 'null'], description: 'W3C контекст исходного запроса, только для поиска' }
+        payload:
+          type: object
+          required: [profileId]
+          properties:
+            profileId: { type: string, format: uuid }
+            nickname: { type: string }
+            preferredLanguage: { type: string }
+            age: { type: integer }

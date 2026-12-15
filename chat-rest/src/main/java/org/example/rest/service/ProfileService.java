@@ -3,6 +3,7 @@ package org.example.rest.service;
 import org.example.contract.dto.*;
 import org.example.rest.entity.ProfileEntity;
 import org.example.rest.event.ProfileEventPublisher;
+import org.example.rest.outbox.ProfileCreatedEvents;
 import org.example.contract.exception.ResourceNotFoundException;
 import org.example.rest.repository.ProfileRepository;
 import org.springframework.data.domain.Page;
@@ -22,10 +23,13 @@ public class ProfileService {
 
     private final ProfileRepository profileRepository;
     private final ProfileEventPublisher eventPublisher;
+    private final ProfileCreatedEvents profileCreatedEvents;
 
-    public ProfileService(ProfileRepository profileRepository, ProfileEventPublisher eventPublisher) {
+    public ProfileService(ProfileRepository profileRepository, ProfileEventPublisher eventPublisher,
+                          ProfileCreatedEvents profileCreatedEvents) {
         this.profileRepository = profileRepository;
         this.eventPublisher = eventPublisher;
+        this.profileCreatedEvents = profileCreatedEvents;
     }
 
 
@@ -51,10 +55,9 @@ public class ProfileService {
         entity.setCanSearch(true);
 
         ProfileEntity saved = profileRepository.save(entity);
-        ProfileResponse profile = toDto(saved);
-
-        eventPublisher.publishProfileCreated(profile);
-        return profile;
+        // работа 10: событие пишется в Outbox той же транзакцией, в RabbitMQ его отправит OutboxRelay
+        profileCreatedEvents.append(saved);
+        return toDto(saved);
     }
 
     @Transactional

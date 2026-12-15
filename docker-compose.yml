@@ -19,6 +19,17 @@ services:
       POSTGRES_PASSWORD: qwerty
       POSTGRES_DB: chat_db
 
+  # работа 10: отдельная база сервиса аудита (каталог профилей в неё не ходит)
+  audit-postgres:
+    image: postgres:15-alpine
+    container_name: chat-audit-postgres
+    ports:
+      - "${AUDIT_DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: audit
+      POSTGRES_PASSWORD: audit-dev-only
+      POSTGRES_DB: audit
+
   redis:
     image: redis:7-alpine
     container_name: chat-redis

@@ -1,0 +1,36 @@
+asyncapi: 3.0.0
+info:
+  title: chat-audit – приём событий о профилях
+  version: 1.0.0
+  description: |
+    Потребитель – chat-audit. Inbox (processed_messages) и запись аудита фиксируются одной транзакцией.
+    3 попытки (паузы 250 и 500 мс), затем отказ без requeue -> DLQ q.chat.audit.profile.dlq.v1.
+    Неизвестные поля игнорируются, обязательные (eventId, eventType, timestamp, profileId) проверяются.
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+channels:
+  auditProfileQueue:
+    address: q.chat.audit.profile.v1
+    messages:
+      ProfileCreated:
+        $ref: './asyncapi.yaml#/components/messages/ProfileCreated'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: q.chat.audit.profile.v1
+          durable: true
+          exclusive: false
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    description: привязка к chat.events.exchange по шаблону chat.profile.#
+operations:
+  receiveProfileCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/auditProfileQueue'
+    messages:
+      - $ref: '#/channels/auditProfileQueue/messages/ProfileCreated'
