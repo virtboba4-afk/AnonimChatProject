@@ -31,6 +31,7 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 COPY startup-build.groovy /usr/share/jenkins/ref/init.groovy.d/startup-build.groovy.override
 
 # Configuration as Code: пользователь, права и задача описаны в casc.yaml.
+# ALLOW_LOCAL_CHECKOUT: разрешаем брать код из локального репозитория file:///project (иначе git-плагин запрещает).
 COPY casc.yaml /var/jenkins_conf/casc.yaml
 ENV CASC_JENKINS_CONFIG=/var/jenkins_conf/casc.yaml \
-    JAVA_OPTS="-Djenkins.install.runSetupWizard=false"
+    JAVA_OPTS="-Djenkins.install.runSetupWizard=false -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
