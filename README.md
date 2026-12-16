@@ -50,7 +50,19 @@ flowchart LR
 
 Подробнее: [трассировка](docs/lab-06-tracing.md), [наблюдаемость](docs/lab-07-observability.md), [тайм-ауты и идемпотентность](docs/lab-08-timeouts-idempotency.md), [защита от отказов](docs/lab-09-resilience.md), [надёжная доставка событий (Outbox/Inbox)](docs/lab-10-outbox-inbox.md).
 
-## Запуск
+## Запуск в Docker с Jenkins (CI/CD)
+
+Нужны только Docker и git.
+
+```shell
+docker compose up -d --build
+```
+
+Поднимется инфраструктура и Jenkins (http://localhost:8080, admin / admin-dev-only). Jenkins сам запустит пайплайн из `Jenkinsfile`: тесты → сборка образов → выкатка `chat-audit`, `chat-rest`, `chat-gateway` → проверка здоровья. Дальше он пересобирает проект при каждом своём старте и при новом коммите (опрос git, без веб-хуков). Grafana: http://localhost:3000, приложение: http://localhost:8088.
+
+Подробный разбор compose, Dockerfile и пайплайна: [docs/exam-ci-cd.md](docs/exam-ci-cd.md).
+
+## Запуск из IDE
 
 Нужны JDK 21, Maven и Docker.
 
